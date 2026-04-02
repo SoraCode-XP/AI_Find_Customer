@@ -662,9 +662,11 @@ async def create_hunt(request: HuntRequest, background_tasks: BackgroundTasks):
         "error": None,
         "created_at": now_iso(),
         "website_url": request.website_url,
+        "description": request.description,
         "product_keywords": request.product_keywords,
         "target_customer_profile": request.target_customer_profile,
         "target_regions": request.target_regions,
+        "enable_email_craft": request.enable_email_craft,
     }
     save_hunt(hunt_id, _hunts[hunt_id])
 
@@ -677,6 +679,37 @@ async def create_hunt(request: HuntRequest, background_tasks: BackgroundTasks):
     background_tasks.add_task(_run_hunt, hunt_id, request)
 
     return HuntResponse(hunt_id=hunt_id, status="pending")
+
+
+@router.get("/hunts/{hunt_id}", dependencies=[Depends(require_api_access)])
+async def get_hunt(hunt_id: str):
+    """Get full details for a single hunt, including metadata and current result."""
+    if hunt_id not in _hunts:
+        raise HTTPException(status_code=404, detail="Hunt not found")
+
+    hunt = _hunts[hunt_id]
+    result = hunt.get("result") or {}
+    deduped_leads = _dedupe_leads(result.get("leads", []))
+    return {
+        "hunt_id": hunt_id,
+        "status": hunt["status"],
+        "current_stage": hunt.get("current_stage"),
+        "hunt_round": hunt.get("hunt_round", 0),
+        "leads_count": _unique_leads_count(result.get("leads", [])),
+        "email_sequences_count": hunt.get("email_sequences_count", 0),
+        "error": hunt.get("error"),
+        "created_at": hunt.get("created_at", ""),
+        "website_url": hunt.get("website_url", ""),
+        "description": hunt.get("description", ""),
+        "product_keywords": hunt.get("product_keywords", []),
+        "target_customer_profile": hunt.get("target_customer_profile", ""),
+        "target_regions": hunt.get("target_regions", []),
+        "enable_email_craft": hunt.get("enable_email_craft", False),
+        "insight": result.get("insight"),
+        "leads": deduped_leads,
+        "used_keywords": result.get("used_keywords", []),
+        "round_feedback": result.get("round_feedback"),
+    }
 
 
 @router.get("/hunts/{hunt_id}/status", response_model=HuntStatus, dependencies=[Depends(require_api_access)])
@@ -730,9 +763,11 @@ async def list_hunts():
         items.append({
             "hunt_id": hid,
             "status": h["status"],
+            "current_stage": h.get("current_stage"),
             "leads_count": _unique_leads_count(result.get("leads", [])),
             "created_at": h.get("created_at", ""),
             "website_url": h.get("website_url", ""),
+            "description": h.get("description", ""),
             "product_keywords": h.get("product_keywords", []),
             "target_customer_profile": h.get("target_customer_profile", ""),
             "target_regions": h.get("target_regions", []),
