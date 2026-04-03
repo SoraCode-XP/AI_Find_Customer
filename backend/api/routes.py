@@ -259,7 +259,7 @@ async def _run_hunt(hunt_id: str, request: HuntRequest) -> None:
         prev_round = 1
         accumulated: dict[str, Any] = dict(initial_state)
 
-        async for chunk in graph.astream(initial_state):
+        async for chunk in graph.astream(initial_state, {"recursion_limit": 100}):
             # chunk is {node_name: node_output_dict}
             for node_name, node_output in chunk.items():
                 if node_name == "__end__":
@@ -498,7 +498,7 @@ async def _run_resume_hunt(hunt_id: str, request: ResumeRequest, prior_result: d
         prev_round = 1
         accumulated: dict[str, Any] = dict(initial_state)
 
-        async for chunk in graph.astream(initial_state):
+        async for chunk in graph.astream(initial_state, {"recursion_limit": 100}):
             for node_name, node_output in chunk.items():
                 if node_name == "__end__":
                     continue
